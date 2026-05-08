@@ -1,0 +1,47 @@
+
+services:
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - REDIS_HOST=redis
+      # Force IPv4 DNS before ANY JavaScript runs — prevents ENETUNREACH when
+      # Supabase hostname resolves to an IPv6 address Docker cannot route.
+      - NODE_OPTIONS=--dns-result-order=ipv4first
+    env_file:
+      - .env
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      # Prevent Windows-compiled .next cache from mounting into the Linux container
+      # (cross-OS chunk incompatibility causes ChunkLoadError in browser)
+      - /app/.next
+    environment:
+      - PORT=3000
+    env_file:
+      - .env
+    depends_on:
+      - server
+    restart: unless-stopped

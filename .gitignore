@@ -1,0 +1,8 @@
+node_modules
+.env
+.next
+dist
+renders
+temp
+*.mp4
+*.mp3
