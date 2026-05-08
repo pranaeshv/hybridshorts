@@ -9,8 +9,8 @@ export async function generateVoiceover(scriptId: string, fullScriptText: string
     const apiKey = process.env.ELEVENLABS_API_KEY;
 
     if (!apiKey || apiKey === "sk_xxx" || apiKey === "") {
-        console.warn("[ElevenLabs] API key missing. Using dummy-audio.mp3 fallback.");
-        return `dummy-audio.mp3`;
+        console.error("[ElevenLabs] API key missing.");
+        throw new Error("ELEVENLABS_API_KEY is not configured.");
     }
 
     try {
@@ -46,7 +46,7 @@ export async function generateVoiceover(scriptId: string, fullScriptText: string
         
         return fileName;
     } catch (error) {
-        console.warn("[ElevenLabs] Generation Failed. Using dummy audio fallback.");
-        return `dummy_voice_${scriptId}.mp3`;
+        console.error("[ElevenLabs] Generation Failed:", error);
+        throw error;
     }
 }

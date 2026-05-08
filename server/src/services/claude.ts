@@ -12,16 +12,36 @@ export async function generateIdeaBatch(niche: string, subNiche: string, pastTit
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY === "sk-ant-api03-xxx") {
       console.warn("[Claude] Missing ANTHROPIC_API_KEY - falling back to OpenAI...");
       if (process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== "sk-proj-xxx") {
-          console.log("[OpenAI] Using OpenAI fallback for Idea Generation...");
-          // In real implementation you would call OpenAI SDK here. Mocking for demonstration since it is just an idea string array.
-          return [
-              { title: "The Truth About Dust (OpenAI Fallback)", hook_preview: "Most of the dust in your room is actually dead skin cells...", retention_score: 9, category: "Science" }
-          ];
+          try {
+              const res = await fetch("https://api.openai.com/v1/chat/completions", {
+                  method: "POST",
+                  headers: {
+                      "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`,
+                      "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify({
+                      model: "gpt-4o",
+                      messages: [
+                          { role: "system", content: "You are an expert YouTube Shorts ideas generator focused on high retention, shocking facts." },
+                          { role: "user", content: prompt }
+                      ],
+                  })
+              });
+              const aiData = await res.json();
+              if (aiData.choices && aiData.choices[0]) {
+                  const content = aiData.choices[0].message.content;
+                  const jsonMatch = content.match(/\[([\s\S]*?)\]/);
+                  if (jsonMatch) {
+                      return JSON.parse(jsonMatch[0]);
+                  }
+                  return JSON.parse(content);
+              }
+          } catch (e) {
+              console.error("[OpenAI] Fallback failed:", e);
+          }
       }
-      console.log("[Generator] All API keys missing. Using dummy idea fallback.");
-      return [
-          { title: "Dummy Idea", hook_preview: "This is a dummy hook...", retention_score: 5, category: "Dummy" }
-      ];
+      console.warn("[Claude] All API keys missing. Cannot generate ideas.");
+      throw new Error("Missing ANTHROPIC_API_KEY and OPENAI_API_KEY");
   }
 
   const response = await anthropic.messages.create({
@@ -105,18 +125,7 @@ Output JSON format:
           }
       }
 
-      console.log("[Generator] All API keys missing or fallback failed. returning dummy script.");
-      return {
-          hook: "Dummy Hook: The world is simulated.",
-          scenes: [
-              { narration: "Dummy Hook: The world is simulated.", visualPrompt: "A literal dummy", duration: 8, sceneType: "kling", soundDesignSuggestion: "boom" },
-              { narration: "Dummy fact 1.", visualPrompt: "Another literal dummy", duration: 8, sceneType: "kling", soundDesignSuggestion: "riser" },
-              { narration: "But the strangest part...", visualPrompt: "Zoom transition", duration: 4, sceneType: "remotion", soundDesignSuggestion: "whoosh" },
-              { narration: "Dummy fact 2.", visualPrompt: "Yet another dummy", duration: 8, sceneType: "kling", soundDesignSuggestion: "tension" },
-              { narration: "It was all a test.", visualPrompt: "Typography reveal", duration: 5, sceneType: "remotion", soundDesignSuggestion: "boom" }
-          ],
-          full_script: "Dummy Hook: The world is simulated. Dummy fact 1. But the strangest part... Dummy fact 2. It was all a test."
-      };
+      throw new Error("Missing ANTHROPIC_API_KEY and OPENAI_API_KEY, or fallback failed.");
   }
 
   const response = await anthropic.messages.create({

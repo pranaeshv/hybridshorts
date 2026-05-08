@@ -7,8 +7,8 @@ export async function generateKlingScene(prompt: string, sceneId: string, script
 
     // Based on the Kling API structure roughly (since it's beta 2026)
     if (!apiKey || apiKey === "xxx" || apiKey === "") {
-        console.warn(`[Kling AI] Key missing. Using dummy-video fallback for ${sceneId}.`);
-        return `dummy-video-${sceneId}.mp4`;
+        console.error(`[Kling AI] Key missing for scene ${sceneId}.`);
+        throw new Error("KLING_API_KEY is not configured.");
     }
 
     /* 
@@ -26,7 +26,8 @@ export async function generateKlingScene(prompt: string, sceneId: string, script
         console.log(`[Kling AI] Waiting for render...`);
         await new Promise(r => setTimeout(r, 3000)); 
         
-        return `https://cdn.klingai.com/mock-render-${scriptId}-${sceneId}.mp4`;
+        // TODO: Implement actual Kling API polling and retrieval
+        throw new Error("Kling API integration not implemented. Cannot return mock render.");
     } catch (e) {
         console.error("[Kling AI] Error generating scene:", e);
         throw e;

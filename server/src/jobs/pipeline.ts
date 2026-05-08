@@ -14,7 +14,7 @@ export const generationQueue = new Queue('VideoGeneration', { connection });
 
 export async function initPipelineWorker() {
     const worker = new Worker('VideoGeneration', async job => {
-        const { scriptId, hook, scene1_visual, scene2_visual, scene3_visual, full_script } = job.data;
+        const { scriptId, hook, scenes, full_script } = job.data;
         
         console.log(`[Pipeline] Starting generation for Script ID: ${scriptId}`);
 
@@ -36,42 +36,30 @@ export async function initPipelineWorker() {
 
             // 2. Whisper Captioning
             console.log(`[Pipeline] 2/4 Generating Word-level Captions...`);
-            let timestamps;
-            try {
-                timestamps = await generateWordTimestamps(audioFileName);
-            } catch (e) {
-                console.warn("[Pipeline] Whisper captions failed, using fallback mock timestamps.");
-                timestamps = { words: [{ word: "mock", start: 0, end: 1 }] };
-            }
+            const timestamps = await generateWordTimestamps(audioFileName);
 
             // 3. 3D Scene Generation (Kling)
-            console.log(`[Pipeline] 3/4 Generating 3D Kling Scenes Parallelly...`);
+            console.log(`[Pipeline] 3/4 Generating Scenes Parallelly...`);
             
-            let scene1Url, scene2Url, scene3Url;
+            const sceneAssets: any[] = [];
             
-            try {
-                [scene1Url, scene2Url, scene3Url] = await Promise.all([
-                    generateKlingScene(scene1_visual, 1, scriptId),
-                    generateKlingScene(scene2_visual, 2, scriptId),
-                    generateKlingScene(scene3_visual, 3, scriptId)
-                ]);
-            } catch (klingError) {
-                console.warn("[Pipeline] Kling AI error, using fallback dummies!");
-                scene1Url = "dummy-video_1.mp4";
-                scene2Url = "dummy-video_2.mp4";
-                scene3Url = "dummy-video_3.mp4";
+            for (let i = 0; i < (scenes || []).length; i++) {
+                const scene = scenes[i];
+                if (scene.sceneType === 'kling') {
+                    const url = await generateKlingScene(scene.visualPrompt || '', `scene_${i}`, scriptId);
+                    sceneAssets.push({ ...scene, videoUrl: url });
+                } else {
+                    // Remotion transition scenes don't need a pre-rendered videoUrl
+                    sceneAssets.push({ ...scene });
+                }
             }
 
             // 4. Effects (Runway)
             console.log(`[Pipeline] 4/4 Applying Runway Effects...`);
-            try {
-                [scene1Url, scene2Url, scene3Url] = await Promise.all([
-                    generateRunwayScene(scene1Url, 1, scriptId),
-                    generateRunwayScene(scene2Url, 2, scriptId),
-                    generateRunwayScene(scene3Url, 3, scriptId)
-                ]);
-            } catch (runwayError) {
-                console.warn("[Pipeline] Runway effects failed, using input video unchanged!");
+            for (let i = 0; i < sceneAssets.length; i++) {
+                if (sceneAssets[i].sceneType === 'kling' && sceneAssets[i].videoUrl) {
+                    sceneAssets[i].videoUrl = await generateRunwayScene(sceneAssets[i].videoUrl, i + 1, scriptId);
+                }
             }
 
             console.log(`[Pipeline] SUCCESS! Assets ready for Remotion Assembly.`);
@@ -82,9 +70,6 @@ export async function initPipelineWorker() {
                 const completedPayload = {
                     status: 'completed',
                     voiceUrl: audioFileName,
-                    scene1Url: scene1Url,
-                    scene2Url: scene2Url,
-                    scene3Url: scene3Url,
                     mp4Url: `final_render_${scriptId}.mp4`
                 };
                 
@@ -95,7 +80,7 @@ export async function initPipelineWorker() {
                 }
             }
 
-            return { scene1Url, scene2Url, scene3Url, audioFileName, timestamps };
+            return { sceneAssets, audioFileName, timestamps };
 
         } catch (error) {
             console.error(`[Pipeline] Fatal error processing script ${scriptId}:`, error);
@@ -103,7 +88,7 @@ export async function initPipelineWorker() {
                 try {
                     await db.update(dbPipeline).set({
                         status: 'failed',
-                        errorMsg: 'Worker fatal exception'
+                        errorMsg: error instanceof Error ? error.message : 'Worker fatal exception'
                     }).where(eq(dbPipeline.id, pipelineRowId));
                 } catch(e) {
                     console.error("Failed to write failure state", e);

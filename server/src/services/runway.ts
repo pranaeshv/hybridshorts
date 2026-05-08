@@ -6,8 +6,8 @@ export async function generateRunwayScene(inputVideoUrl: string, sceneNumber: nu
     const apiKey = process.env.RUNWAY_API_KEY;
 
     if (!apiKey || apiKey === "key_xxx" || apiKey === "") {
-        console.warn("[Runway AI] Key missing. Skipping Runway effects and returning input video unchanged.");
-        return inputVideoUrl;
+        console.error(`[Runway AI] Key missing for scene ${sceneNumber}.`);
+        throw new Error("RUNWAY_API_KEY is not configured.");
     }
 
     try {
@@ -16,7 +16,8 @@ export async function generateRunwayScene(inputVideoUrl: string, sceneNumber: nu
         // Similar to Kling, this is an async poller mechanism
         await new Promise(r => setTimeout(r, 2000)); 
         
-        return `https://cdn.runwayml.com/mock-render-${scriptId}-${sceneNumber}.mp4`;
+        // TODO: Implement actual Runway Gen-2 API interaction
+        throw new Error("Runway API integration not implemented.");
     } catch (e) {
         console.error("[Runway AI] Error generating fallback scene:", e);
         throw e;

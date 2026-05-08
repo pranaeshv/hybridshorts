@@ -9,15 +9,8 @@ export async function generateWordTimestamps(audioFileName: string) {
     const apiKey = process.env.OPENAI_API_KEY;
     
     if (!apiKey || apiKey === "sk-proj-xxx") {
-        console.warn("[Whisper] Key missing. Returning mock timestamps.");
-        return {
-            words: [
-                { word: "Most", start: 0.0, end: 0.3 },
-                { word: "of", start: 0.3, end: 0.5 },
-                { word: "the", start: 0.5, end: 0.7 },
-                { word: "dust", start: 0.7, end: 1.0 },
-            ]
-        };
+        console.error("[Whisper] Key missing.");
+        throw new Error("OPENAI_API_KEY is not configured for Whisper.");
     }
 
     try {

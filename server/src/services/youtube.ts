@@ -10,9 +10,8 @@ export async function uploadToYouTube(videoFilePath: string, title: string, desc
     const REFRESH_TOKEN = process.env.YOUTUBE_REFRESH_TOKEN;
 
     if (!CLIENT_ID || !CLIENT_SECRET || !REFRESH_TOKEN || CLIENT_ID === "xxx.apps.googleusercontent.com") {
-        console.warn("[YouTube API] Keys missing. Mocking Video Upload.");
-        await new Promise(r => setTimeout(r, 2000));
-        return "mock_youtube_id_12345";
+        console.error("[YouTube API] Credentials missing.");
+        throw new Error("YouTube OAuth credentials missing in .env.");
     }
 
     try {

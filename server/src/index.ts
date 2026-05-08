@@ -54,13 +54,18 @@ app.post('/api/ideas/generate', async (req, res) => {
         // Insert into DB
         let returnedIdeas = newIdeas;
         try {
-            const inserts = newIdeas.map((i: any) => ({
-                title: i.title || "Dummy Title",
-                hookPreview: i.hook_preview || i.hookPreview || "Preview string...",
-                viralScore: i.viral_score || i.viralScore || 5,
+            const inserts = newIdeas.map((i: any) => {
+                if (!i.title || (!i.hook_preview && !i.hookPreview)) {
+                    throw new Error("Generated idea is missing required fields");
+                }
+                return {
+                    title: i.title,
+                    hookPreview: i.hook_preview || i.hookPreview,
+                    retentionScore: i.retention_score || i.retentionScore || i.viral_score || 5,
                 category: i.category || "General",
                 status: 'pending'
-            }));
+                };
+            });
             returnedIdeas = await db.insert(ideas).values(inserts).returning();
         } catch (dbErr) {
             console.error("Supabase insert failed natively.", dbErr);
@@ -95,16 +100,14 @@ app.post('/api/ideas/:id/approve', async (req, res) => {
         // 1.5 Update DB Status and Insert Script
         let createdScriptId = '';
         try {
+            if (!scriptData || !scriptData.hook || !scriptData.scenes) {
+                throw new Error("Generated script is missing required fields");
+            }
             await db.update(ideas).set({ status: 'approved' }).where(eq(ideas.id, ideaId));
             const insertedScript = await db.insert(scripts).values({
                 ideaId: ideaId,
-                hook: scriptData.hook || 'Dummy',
-                scene1: scriptData.scene1 || '',
-                scene2: scriptData.scene2 || '',
-                scene3: scriptData.scene3 || '',
-                scene1Visual: scriptData.scene1_visual || '',
-                scene2Visual: scriptData.scene2_visual || '',
-                scene3Visual: scriptData.scene3_visual || '',
+                hook: scriptData.hook,
+                scenes: scriptData.scenes,
                 fullScript: scriptData.full_script || ''
             }).returning();
             createdScriptId = insertedScript[0].id;
@@ -157,14 +160,15 @@ app.post('/api/pipeline/:id', async (req, res) => {
     try {
         const { hook } = req.body || {};
         
+        const scriptRecord = await db.select().from(scripts).where(eq(scripts.id, req.params.id));
+        if (!scriptRecord.length) throw new Error("Script not found");
+        
         // Enqueue to BullMQ worker natively
         await generationQueue.add('VideoGeneration', { 
             scriptId: req.params.id, 
-            hook: hook || "Default Hook",
-            scene1_visual: "cinematic 3D animation, eerie setting",
-            scene2_visual: "cinematic 3D animation, close up macro shot",
-            scene3_visual: "cinematic 3D animation, slow zoom out",
-            full_script: hook + " The rest of the dummy script follows this hook closely."
+            hook: hook || scriptRecord[0].hook,
+            scenes: scriptRecord[0].scenes,
+            full_script: scriptRecord[0].fullScript
         });
 
         res.json({ success: true, message: `Pipeline job triggered for id ${req.params.id}!` });
@@ -189,6 +193,16 @@ app.get('/api/analytics/sync', async (req, res) => {
     res.json({ success: true, message: "Would sync all video watch completion % and CTR from YouTube APIs" });
 });
 
+// GET all analytics data
+app.get('/api/analytics', async (req, res) => {
+    try {
+        // Fetch from DB in a full implementation, empty for now to remove mocks
+        res.json({ success: true, data: [] });
+    } catch (e: any) {
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
+
 // Init the 7 AM scheduler
 initScheduler();
 
@@ -198,8 +212,8 @@ initPipelineWorker();
 // Init Background chronological post-check uploader cron
 initUploadScheduler();
 
-app.listen(port, () => {
-  console.log(`[server]: AutoChannel backend is running at http://localhost:${port}`);
+app.listen(port as number, '0.0.0.0', () => {
+  console.log(`[server]: AutoChannel backend is running at http://0.0.0.0:${port}`);
   
   // Validate database connection
   db.execute(sql`SELECT 1`).then(() => {

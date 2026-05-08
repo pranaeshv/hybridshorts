@@ -18,12 +18,6 @@ export async function assembleVideoWithRemotion(
         console.log(`[Remotion] Pre-loading local SFX assets: ${sfxList.join(', ')}`);
     }
     
-    // We will simulate the render duration
-    await new Promise(r => setTimeout(r, 4000));
-    
-    const outputFileName = `final_${scriptId}.mp4`;
-    console.log(`[Remotion] Video assembled successfully! Saved as ${outputFileName}`);
-    
-    // Mock return of the final file string
-    return outputFileName;
+    // TODO: child_process.execSync(`npx remotion render ...`)
+    throw new Error("Remotion CLI rendering not implemented.");
 }

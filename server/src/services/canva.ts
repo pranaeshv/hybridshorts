@@ -6,8 +6,8 @@ export async function generateThumbnail(title: string): Promise<string> {
     const apiKey = process.env.CANVA_API_KEY;
 
     if (!apiKey || apiKey === "xxx") {
-        console.warn("[Canva AI] Key missing. Simulating thumbnail...");
-        return `mock_thumbnail_${title.replace(/\s+/g, '_')}.png`;
+        console.error("[Canva AI] Key missing.");
+        throw new Error("CANVA_API_KEY is not configured.");
     }
 
     try {
@@ -16,7 +16,8 @@ export async function generateThumbnail(title: string): Promise<string> {
         // Simulating the Canva API endpoint interaction to update a template with the title text
         await new Promise(r => setTimeout(r, 1500)); 
         
-        return `https://cdn.canva.com/generated-mock-thumb.png`;
+        // TODO: Implement actual Canva API interaction
+        throw new Error("Canva integration not implemented.");
     } catch (e) {
         console.error("[Canva AI] Error generating thumbnail:", e);
         throw e;
